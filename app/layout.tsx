@@ -9,6 +9,7 @@ import { NavLinks } from "@/components/NavLinks";
 import { HeaderActions } from "@/components/HeaderActions";
 import { CommandPalette } from "@/components/CommandPalette";
 import { TerminalModal } from "@/components/CyberTerminal";
+import { ParticleAtmosphere } from "@/components/ParticleAtmosphere";
 
 export const metadata: Metadata = {
   title: {
@@ -31,6 +32,7 @@ export default function RootLayout({
         <CyberCursor />
         <CommandPalette />
         <TerminalModal />
+        <ParticleAtmosphere />
         <div className="hud-grid" aria-hidden="true" />
 
         <header className="site-header">

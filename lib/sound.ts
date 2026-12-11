@@ -1,22 +1,21 @@
 let audioCtx: AudioContext | null = null;
 let currentVoice: HTMLAudioElement | null = null;
+let activeAnalyser: AnalyserNode | null = null;
 let clipTimer: number | null = null;
 
-// Potongan pendek khusus pas ganti theme / pencet H
 const SHORT_CLIPS = {
   sekai: {
     src: "/audio/sekai-voice.mp3",
     start: 0.0,
-    duration: 1.25, // Mafuyu: "Konnichiwa."
+    duration: 1.25,
   },
   henshin: {
     src: "/audio/henshin-voice.mp3",
     start: 1.0,
-    duration: 2.0, // Geats: "Desire Driver!"
+    duration: 2.0,
   },
 } as const;
 
-// Full audio khusus pas tombol VOICE di kartu diklik
 const FULL_CLIPS = {
   sekai: "/audio/sekai-voice.mp3",
   henshin: "/audio/henshin-voice.mp3",
@@ -48,11 +47,20 @@ function getContext(): AudioContext | null {
   return audioCtx;
 }
 
+export function getVoiceFrequencyData(target: Uint8Array<ArrayBuffer>): boolean {
+  if (!activeAnalyser || !currentVoice || currentVoice.paused) {
+    return false;
+  }
+  activeAnalyser.getByteFrequencyData(target);
+  return true;
+}
+
 export function stopCurrentVoice() {
   if (clipTimer !== null) {
     window.clearInterval(clipTimer);
     clipTimer = null;
   }
+  activeAnalyser = null;
   if (currentVoice) {
     currentVoice.pause();
     currentVoice.currentTime = 0;
@@ -126,6 +134,33 @@ export function playPaletteOpen() {
 
   osc.start(now);
   osc.stop(now + 0.12);
+}
+
+export function playSuccessChime() {
+  const ctx = getContext();
+  if (!ctx) return;
+
+  const now = ctx.currentTime;
+  const notes = [523.25, 659.25, 783.99, 1046.5];
+
+  notes.forEach((freq, idx) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const start = now + idx * 0.07;
+
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(freq, start);
+
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.linearRampToValueAtTime(0.065, start + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.36);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start(start);
+    osc.stop(start + 0.38);
+  });
 }
 
 function playSynthSekai() {
@@ -213,9 +248,26 @@ function playVoiceAudio(
   const baseVolume = 0.85;
   const fadeWindow = 0.18;
   const audio = new Audio(options.src);
+  audio.crossOrigin = "anonymous";
   audio.preload = "auto";
   audio.volume = baseVolume;
   currentVoice = audio;
+
+  // Sambungkan ke Web Audio AnalyserNode untuk visualizer spektrum
+  const ctx = getContext();
+  if (ctx) {
+    try {
+      const source = ctx.createMediaElementSource(audio);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 64;
+      analyser.smoothingTimeConstant = 0.78;
+      source.connect(analyser);
+      analyser.connect(ctx.destination);
+      activeAnalyser = analyser;
+    } catch {
+      activeAnalyser = null;
+    }
+  }
 
   audio.onended = () => {
     if (currentVoice === audio) {
@@ -233,7 +285,6 @@ function playVoiceAudio(
         if (currentVoice !== audio) return;
         notifyVoiceState(true);
 
-        // Jika ada duration (mode ganti theme), potong otomatis + fade-out
         if (typeof options.duration === "number") {
           const duration = options.duration;
           const startedAt = performance.now();
@@ -274,7 +325,6 @@ function playVoiceAudio(
   return true;
 }
 
-// Dipanggil otomatis saat ganti theme / pencet H (durasi singkat)
 export function playSekaiChime() {
   playVoiceAudio(SHORT_CLIPS.sekai, playSynthSekai);
 }
@@ -283,7 +333,6 @@ export function playHenshinEngage() {
   playVoiceAudio(SHORT_CLIPS.henshin, playSynthHenshin);
 }
 
-// Dipanggil saat tombol VOICE di foto diklik (muter FULL sampai selesai)
 export function toggleCharacterVoice(mode: "sekai" | "henshin"): boolean {
   if (typeof window === "undefined") return false;
   if (localStorage.getItem("minoway-sfx-muted") === "1") return false;

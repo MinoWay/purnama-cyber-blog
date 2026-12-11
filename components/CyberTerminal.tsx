@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { writeups } from "@/lib/writeups";
 import { site } from "@/lib/site";
-import { playTick, setSfxMuted } from "@/lib/sound";
+import { playSuccessChime, playTick, setSfxMuted } from "@/lib/sound";
 
 interface LogLine {
   id: number;
@@ -15,6 +15,9 @@ interface LogLine {
 const INITIAL_LOGS: LogLine[] = [
   { id: 1, type: "accent", text: "MinoWay Security Shell v2.5 // Type 'help' for available commands." },
 ];
+
+const CIPHER_CHALLENGE = "aGxranJkfF4XEBUVelcUQRZXelcVFVFY";
+const EXPECTED_FLAG = "MINOWAY{2500_r1d3r_r00t}";
 
 export function CyberTerminal({ onClose }: { onClose?: () => void }) {
   const router = useRouter();
@@ -43,7 +46,8 @@ export function CyberTerminal({ onClose }: { onClose?: () => void }) {
     playTick();
     const [cmdRaw, ...args] = trimmed.split(/\s+/);
     const cmd = cmdRaw.toLowerCase();
-    const argStr = args.join(" ").toLowerCase();
+    const argRaw = args.join(" ");
+    const argStr = argRaw.toLowerCase();
 
     const nextOut: Omit<LogLine, "id">[] = [{ type: "cmd", text: `operator@minoway:~$ ${trimmed}` }];
 
@@ -56,12 +60,20 @@ export function CyberTerminal({ onClose }: { onClose?: () => void }) {
         { type: "out", text: "  sekai           - Switch UI to 25:00 // SEKAI mode" },
         { type: "out", text: "  henshin         - Switch UI to HENSHIN // CORE mode" },
         { type: "out", text: "  sfx <on|off>    - Enable or mute Web Audio SFX" },
+        { type: "out", text: "  challenge       - Inspect hidden crypto CTF mission" },
+        { type: "out", text: "  submit <flag>   - Verify decrypted flag for ROOT badge" },
         { type: "out", text: "  cat flag.txt    - Read restricted flag file" },
         { type: "out", text: "  clear           - Clear terminal output" }
       );
     } else if (cmd === "whoami") {
+      const isRoot =
+        typeof window !== "undefined" &&
+        localStorage.getItem("minoway-root-verified") === "1";
       nextOut.push(
-        { type: "accent", text: `${site.name} // Informatics Undergraduate & Security Researcher` },
+        {
+          type: "accent",
+          text: `${site.name} // ${isRoot ? "ROOT_VERIFIED Operator" : "Informatics & Security Researcher"}`,
+        },
         { type: "out", text: "Focus: Offensive Security, Cryptography, Web/AppSec, AI Security Tooling" },
         { type: "out", text: `Comms: ${site.email}` }
       );
@@ -108,10 +120,31 @@ export function CyberTerminal({ onClose }: { onClose?: () => void }) {
       } else {
         nextOut.push({ type: "out", text: "Usage: sfx on | sfx off" });
       }
+    } else if (cmd === "challenge") {
+      nextOut.push(
+        { type: "accent", text: "[CRYPTO MISSION // OPERATION 25:00]" },
+        { type: "out", text: `Ciphertext (Base64): ${CIPHER_CHALLENGE}` },
+        { type: "out", text: "Encryption: Base64( plaintext XOR 0x25 )" },
+        { type: "out", text: "Decrypt the payload and run: submit MINOWAY{...}" }
+      );
+    } else if (cmd === "submit") {
+      if (!argRaw) {
+        nextOut.push({ type: "out", text: "Usage: submit MINOWAY{...}" });
+      } else if (argRaw.trim() === EXPECTED_FLAG) {
+        localStorage.setItem("minoway-root-verified", "1");
+        window.dispatchEvent(new Event("minoway-root-change"));
+        playSuccessChime();
+        nextOut.push(
+          { type: "accent", text: "ACCESS GRANTED // Flag verified!" },
+          { type: "accent", text: "Privilege escalated: ROOT_VERIFIED badge unlocked in navbar." }
+        );
+      } else {
+        nextOut.push({ type: "out", text: "INVALID FLAG // Check your XOR key (0x25) and try again." });
+      }
     } else if (cmd === "cat" && argStr === "flag.txt") {
       nextOut.push({
         type: "accent",
-        text: "MINOWAY{2500_n1ghtc0rd_x_r1d3r_0v3rdr1v3}",
+        text: "MINOWAY{2500_n1ghtc0rd_x_r1d3r_0v3rdr1v3}  // Try 'challenge' for root escalation",
       });
     } else if (cmd === "clear") {
       setLogs(INITIAL_LOGS);
@@ -165,7 +198,7 @@ export function CyberTerminal({ onClose }: { onClose?: () => void }) {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             className="cli-input"
-            placeholder="type 'help'..."
+            placeholder="type 'help' or 'challenge'..."
             aria-label="Terminal command input"
           />
         </form>

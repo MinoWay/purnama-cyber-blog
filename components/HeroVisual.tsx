@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ThemeMode } from "./ModeController";
-import { toggleCharacterVoice } from "@/lib/sound";
+import { getVoiceFrequencyData, toggleCharacterVoice } from "@/lib/sound";
 
 type VisualFilter = "raw" | "tactical" | "blueprint";
+const BAR_COUNT = 24;
 
 export function HeroVisual() {
   const [mode, setMode] = useState<ThemeMode>("sekai");
@@ -13,6 +14,7 @@ export function HeroVisual() {
   const [glare, setGlare] = useState({ x: 50, y: 50, active: false });
   const [punching, setPunching] = useState(false);
   const [playingVoice, setPlayingVoice] = useState(false);
+  const barsRef = useRef<(HTMLSpanElement | null)[]>([]);
 
   useEffect(() => {
     const current = document.documentElement.getAttribute("data-mode") as ThemeMode | null;
@@ -40,6 +42,36 @@ export function HeroVisual() {
       window.removeEventListener("minoway-mode-change", onModeChange);
       window.removeEventListener("minoway-voice-state", onVoiceState);
     };
+  }, []);
+
+  useEffect(() => {
+    let rafId = 0;
+    const freqBuffer = new Uint8Array(32);
+
+    const animateBars = () => {
+      const hasData = getVoiceFrequencyData(freqBuffer);
+
+      for (let i = 0; i < BAR_COUNT; i++) {
+        const el = barsRef.current[i];
+        if (!el) continue;
+
+        if (hasData) {
+          const bin = Math.min(freqBuffer.length - 1, Math.floor((i / BAR_COUNT) * 20));
+          const ratio = freqBuffer[bin] / 255;
+          const heightPct = Math.max(12, Math.round(ratio * 100));
+          el.style.height = `${heightPct}%`;
+          el.style.opacity = `${0.45 + ratio * 0.55}`;
+        } else {
+          el.style.height = "12%";
+          el.style.opacity = "0.28";
+        }
+      }
+
+      rafId = window.requestAnimationFrame(animateBars);
+    };
+
+    rafId = window.requestAnimationFrame(animateBars);
+    return () => window.cancelAnimationFrame(rafId);
   }, []);
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -121,6 +153,21 @@ export function HeroVisual() {
             }}
           />
           <div className="hud-art-vignette" />
+
+          <div
+            className={`hud-visualizer ${playingVoice ? "is-active" : ""}`}
+            aria-hidden="true"
+          >
+            {Array.from({ length: BAR_COUNT }).map((_, idx) => (
+              <span
+                key={idx}
+                ref={(el) => {
+                  barsRef.current[idx] = el;
+                }}
+                className="hud-viz-bar"
+              />
+            ))}
+          </div>
 
           <div className="hud-shader-bar" role="group" aria-label="Visual shader mode">
             {(["raw", "tactical", "blueprint"] as const).map((item) => (
