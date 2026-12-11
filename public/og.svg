@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <rect width="1200" height="630" fill="#0b0d10" />
+  <rect x="48" y="48" width="1104" height="534" rx="16" fill="#12161c" stroke="#21262d" stroke-width="2" />
+  <text x="96" y="210" fill="#3fb950" font-family="monospace" font-size="28" font-weight="700">~/notes</text>
+  <text x="96" y="300" fill="#e6edf3" font-family="system-ui, -apple-system, sans-serif" font-size="72" font-weight="700">MinoWay</text>
+  <text x="96" y="365" fill="#8b949e" font-family="system-ui, -apple-system, sans-serif" font-size="30">CTF Writeups, Web/AppSec &amp; AI Security Notes</text>
+</svg>
