@@ -906,7 +906,7 @@ if __name__ == "__main__":
   },
   {
     slug: 'tryhards-goly-poly',
-    title: 'Goly Poly: AES-CTR Nonce Reuse & GHASH Hensel Lifting over GF(2)[x]/(Q^2)',
+    title: 'Goly Poly: AES-CTR Nonce Reuse & GHASH Hensel Lifting over',
     event: 'TryHards CTF',
     category: 'Cryptography',
     points: '492',

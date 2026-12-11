@@ -1,0 +1,132 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import type { ThemeMode } from "./ModeController";
+
+type VisualFilter = "raw" | "tactical" | "blueprint";
+
+export function HeroVisual() {
+  const [mode, setMode] = useState<ThemeMode>("sekai");
+  const [filter, setFilter] = useState<VisualFilter>("raw");
+  const [tilt, setTilt] = useState({ x: 0, y: 0 });
+  const [glare, setGlare] = useState({ x: 50, y: 50, active: false });
+  const [punching, setPunching] = useState(false);
+
+  useEffect(() => {
+    const current = document.documentElement.getAttribute("data-mode") as ThemeMode | null;
+    if (current === "henshin" || current === "sekai") {
+      setMode(current);
+    }
+
+    const onModeChange = (e: Event) => {
+      const detail = (e as CustomEvent<ThemeMode>).detail;
+      if (detail) {
+        setMode(detail);
+        setPunching(true);
+        setTimeout(() => setPunching(false), 520);
+      }
+    };
+
+    window.addEventListener("minoway-mode-change", onModeChange);
+    return () => window.removeEventListener("minoway-mode-change", onModeChange);
+  }, []);
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const rx = (e.clientX - rect.left) / rect.width;
+    const ry = (e.clientY - rect.top) / rect.height;
+    setTilt({ x: -(ry - 0.5) * 12, y: (rx - 0.5) * 12 });
+    setGlare({ x: rx * 100, y: ry * 100, active: true });
+  };
+
+  const resetTilt = () => {
+    setTilt({ x: 0, y: 0 });
+    setGlare((prev) => ({ ...prev, active: false }));
+  };
+
+  const switchFilter = (next: VisualFilter) => {
+    setFilter(next);
+    setPunching(true);
+    setTimeout(() => setPunching(false), 420);
+  };
+
+  return (
+    <div
+      className="hero-hud-card ae-float"
+      onMouseMove={handleMouseMove}
+      onMouseLeave={resetTilt}
+    >
+      <div className="window-bar">
+        <div className="window-dots">
+          <span />
+          <span />
+          <span />
+        </div>
+        <span className="window-title">
+          {mode === "sekai" ? "sekai://25-00.sys" : "driver://henshin-core.sys"}
+        </span>
+      </div>
+
+      <div className="hero-hud-body">
+        <div className="hud-header-row">
+          <span className={`hud-clock ${mode === "henshin" ? "rider" : ""}`}>
+            {mode === "sekai" ? "25:00" : "OVERDRIVE"}
+          </span>
+          <span className="hud-subtitle">
+            {mode === "sekai" ? "EMPTY SEKAI" : "RIDER CORE"}
+          </span>
+        </div>
+
+        <div
+          className={`hud-art-frame filter-${filter}`}
+          style={{
+            transform: `perspective(750px) rotateX(${tilt.x}deg) rotateY(${tilt.y}deg)`,
+          }}
+        >
+          <span className="hud-bracket tl" />
+          <span className="hud-bracket tr" />
+          <span className="hud-bracket bl" />
+          <span className="hud-bracket br" />
+
+          <img
+            src={mode === "sekai" ? "/images/sekai-hero.jpeg" : "/images/henshin-hero.jpeg"}
+            alt={mode === "sekai" ? "25:00 Empty Sekai visual" : "Henshin Rider visual"}
+            className={`hud-art-img ${punching ? "ae-art-punch" : ""}`}
+          />
+
+          <div className="hud-shader-tint" />
+          <div className="hud-scanline" />
+          <div
+            className="hud-glare"
+            style={{
+              opacity: glare.active ? 0.65 : 0,
+              background: `radial-gradient(circle at ${glare.x}% ${glare.y}%, rgba(255,255,255,0.34), transparent 58%)`,
+            }}
+          />
+          <div className="hud-art-vignette" />
+
+          <div className="hud-shader-bar" role="group" aria-label="Visual shader mode">
+            {(["raw", "tactical", "blueprint"] as const).map((item) => (
+              <button
+                key={item}
+                type="button"
+                onClick={() => switchFilter(item)}
+                className={`shader-chip ${filter === item ? "active" : ""}`}
+              >
+                {item.toUpperCase()}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="hud-status-row">
+          <span className="hud-live-indicator">
+            <i className="hud-pulse-dot" />
+            {mode === "sekai" ? "QUIET_RECON" : "FULL_THROTTLE"}
+          </span>
+          <span>PRESS [H] TO SWITCH</span>
+        </div>
+      </div>
+    </div>
+  );
+}

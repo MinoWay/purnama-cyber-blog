@@ -1,27 +1,55 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import "./globals.css";
-import { SiteHeader } from "@/components/SiteHeader";
-import { SiteFooter } from "@/components/SiteFooter";
 import { site } from "@/lib/site";
+import { ModeController } from "@/components/ModeController";
+import { BootLoader } from "@/components/BootLoader";
+import { CyberCursor } from "@/components/CyberCursor";
+import { NavLinks } from "@/components/NavLinks";
 
 export const metadata: Metadata = {
   title: {
-    default: `${site.name} — Security & Engineering Notes`,
-    template: `%s — ${site.name}`,
+    default: `${site.name} — CTF & Security Research`,
+    template: `%s | ${site.name}`,
   },
-  description: site.description,
-  icons: {
-    icon: "/favicon.svg",
-  },
+  description:
+    "Personal security notebook documenting CTF writeups, cryptography, Web/AppSec, and AI-assisted security workflows.",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   return (
-    <html lang="en">
+    <html lang="en" data-mode="sekai" suppressHydrationWarning>
       <body>
-        <SiteHeader />
+        <BootLoader />
+        <CyberCursor />
+        <div className="hud-grid" aria-hidden="true" />
+
+        <header className="site-header">
+          <div className="nav-pill">
+            <Link href="/" className="brand">
+              <span className="brand-mark">MW</span>
+              <div>
+                <strong>{site.name}</strong>
+                <small>Security Notebook</small>
+              </div>
+            </Link>
+
+            <NavLinks />
+
+            <ModeController />
+          </div>
+        </header>
+
         <main>{children}</main>
-        <SiteFooter />
+
+        <footer className="site-footer">
+          <p>{site.name} {"//"} 25:00 SEKAI &amp; HENSHIN CORE</p>
+          <p>Offensive Security, Cryptography &amp; AppSec Notes</p>
+        </footer>
       </body>
     </html>
   );

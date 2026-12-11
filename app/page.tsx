@@ -1,43 +1,94 @@
 import Link from "next/link";
 import { writeups } from "@/lib/writeups";
 import { site } from "@/lib/site";
+import { HeroVisual } from "@/components/HeroVisual";
+import { KineticMarquee, MotionReveal } from "@/components/MotionReveal";
+import { CipherText } from "@/components/CipherText";
 
 export default function HomePage() {
-  const recentWriteups = writeups.slice(0, 6);
+  const recentWriteups = writeups.slice().reverse().slice(0, 6);
 
   return (
     <>
-      <section className="intro">
-        <span className="kicker">~/notes</span>
-        <h1>{site.name}</h1>
-        <p>
-          Informatics undergraduate focusing on Offensive Security, Web/AppSec, and AI-assisted
-          security tooling. This site is a minimal log of CTF writeups, vulnerability mechanics,
-          and technical experiments.
-        </p>
-        <div className="inline-links">
-          <Link href="/writeups">All writeups ({writeups.length})</Link>
-          <Link href="/about">About</Link>
+      <section className="hero-split">
+        <div className="hero-copy">
+          <span className="kicker ae-stagger ae-s1">&lt;CTF &amp; Security Research /&gt;</span>
+          <CipherText
+            text={site.name}
+            as="h1"
+            className="hero-title ae-stagger ae-s2"
+            scrambleOnMount
+          />
+          <p className="hero-lead ae-stagger ae-s3">
+            Informatics undergraduate focusing on Offensive Security, Cryptography,
+            Web/AppSec, and AI-assisted security tooling. A structured archive of CTF
+            writeups, root-cause mechanics, and solver scripts.
+          </p>
+          <div className="hero-actions ae-stagger ae-s4">
+            <Link href="/writeups" className="btn-primary">
+              Explore Writeups ({writeups.length})
+            </Link>
+            <Link href="/about" className="button">
+              About &amp; Stack
+            </Link>
+          </div>
+        </div>
+
+        <div className="ae-stagger ae-s3">
+          <HeroVisual />
         </div>
       </section>
 
-      <section className="section">
-        <div className="section-head">
-          <h2>Recent Writeups</h2>
-          <Link href="/writeups" className="button">Archive →</Link>
-        </div>
+      <KineticMarquee />
 
-        <div className="post-list">
-          {recentWriteups.map((item) => (
-            <Link href={`/writeups/${item.slug}`} className="post-row" key={item.slug}>
-              <div className="post-meta">{item.category}</div>
-              <div>
-                <div className="post-title">{item.title}</div>
-                <div className="post-summary">
-                  {item.event} — {item.summary}
-                </div>
-              </div>
+      <section className="section">
+        <MotionReveal>
+          <div className="section-head">
+            <div>
+              <span className="kicker">&lt;Recent Logs /&gt;</span>
+              <h2>Latest Writeups</h2>
+            </div>
+            <Link href="/writeups" className="button">
+              View All ({writeups.length})
             </Link>
+          </div>
+        </MotionReveal>
+
+        <div className="retro-grid">
+          {recentWriteups.map((item, index) => (
+            <MotionReveal key={item.slug} delay={index * 70}>
+              <Link href={`/writeups/${item.slug}`} className="retro-card">
+                <div className="window-bar">
+                  <div className="window-dots">
+                    <span />
+                    <span />
+                    <span />
+                  </div>
+                  <span className="window-meta">
+                    {item.event} - {item.category}
+                  </span>
+                </div>
+
+                <div className="retro-card-body">
+                  <div className="retro-card-top">
+                    <span className="badge-diff">{item.difficulty}</span>
+                    {item.points ? <span className="badge-pts">{item.points} pts</span> : null}
+                  </div>
+                  <h3 className="retro-card-title">{item.title}</h3>
+                  <p className="retro-card-summary">{item.summary}</p>
+                  <div className="retro-card-footer">
+                    <div className="tag-row">
+                      {item.tags.slice(0, 3).map((tag) => (
+                        <span className="tag" key={tag}>
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                    <span className="read-more">Read &gt;</span>
+                  </div>
+                </div>
+              </Link>
+            </MotionReveal>
           ))}
         </div>
       </section>
