@@ -496,7 +496,599 @@ r.sendline(c1.hex().encode())`
       }
     ],
     flag: "lactf{m4yb3_h3_w4s_h4ppy_aft3r_4all}"
-  }
+  },
+  {
+    slug: 'tryhards-annoying-rsa',
+    title: 'Annoying RSA: Non-Coprime Public Exponent via Nth-Root & CRT',
+    event: 'TryHards CTF',
+    category: 'Cryptography',
+    points: '271',
+    difficulty: 'Medium',
+    pattern: 'Non-Coprime RSA Exponent (gcd(e, phi(N)) = e)',
+    tags: ['Cryptography', 'TryHards CTF'],
+    summary:
+      'Memulihkan plaintext RSA ketika eksponen publik e = 17 membagi phi(N) dengan mencari seluruh akar ke-17 modulo p dan q lalu menggabungkannya via Chinese Remainder Theorem.',
+    evidenceImages: [
+      {
+        src: '/writeup-assets/tryhards/image1.png',
+        caption: 'Halaman challenge Annoying RSA (271 poin, status solved).',
+      },
+      {
+        src: '/writeup-assets/tryhards/image2.png',
+        caption: 'Ekstraksi arsip annoying-rsa.zip menghasilkan data.txt.',
+      },
+      {
+        src: '/writeup-assets/tryhards/image3.png',
+        caption: 'Pembacaan data.txt dan inspeksi awal modulus 288-bit.',
+      },
+      {
+        src: '/writeup-assets/tryhards/image4.png',
+        caption: 'Query faktorisasi modulus N melalui Factordb API.',
+      },
+      {
+        src: '/writeup-assets/tryhards/image5.png',
+        caption: 'Verifikasi faktor prima p, q dan konfirmasi gcd(e, phi(N)) = 17.',
+      },
+      {
+        src: '/writeup-assets/tryhards/image6.png',
+        caption: 'Output recover.py menampilkan 17 akar modulo p dan q serta kandidat awal.',
+      },
+      {
+        src: '/writeup-assets/tryhards/image7.png',
+        caption: 'Plaintext flag valid ditemukan pada Candidate #68.',
+      },
+    ],
+    sections: [
+      {
+        heading: 'Context & Root Cause',
+        body: [
+          'Challenge memberikan parameter publik RSA berupa modulus N berukuran 288-bit, eksponen publik e = 17, dan ciphertext c. Rutinitas dekripsi standar gagal karena invers modular d = e^(-1) mod phi(N) tidak terdefinisi.',
+          'Setelah N difaktorkan menjadi dua bilangan prima p dan q, pengecekan properti modular membuktikan bahwa (p - 1) mod 289 == 0 dan (q - 1) mod 289 == 0 (dengan 289 = 17^2). Akibatnya gcd(e, phi(N)) = 17, sehingga fungsi enkripsi tidak bersifat bijektif (banyak-ke-satu).',
+        ],
+        bullets: [
+          'N = 330161819341498086540972337950902804118808283519803346443174231326731038387226295247097 (288-bit)',
+          'p = 16471201816003400810991075966278720990552381',
+          'q = 20044792300505555167377893523088760140989037',
+          'e = 17, gcd(e, phi(N)) = 17',
+        ],
+      },
+      {
+        heading: 'Math & Attack Path',
+        body: [
+          'Karena pemetaan x -> x^17 mod p dan x -> x^17 mod q masing-masing memiliki tepat 17 akar berbeda, total terdapat 17 x 17 = 289 kandidat plaintext yang menghasilkan ciphertext yang sama.',
+          'Alur pemulihannya dipecah menjadi tiga langkah: menghitung seluruh akar ke-17 modulo p dan modulo q menggunakan SymPy (nthroot_mod), menggabungkan setiap pasangan akar (rp, rq) melalui Chinese Remainder Theorem (CRT), lalu memfilter kandidat yang menghasilkan string ASCII terbaca.',
+        ],
+      },
+      {
+        heading: 'Solver Script',
+        body: [
+          'Skrip recover.py di bawah ini menghitung seluruh kombinasi akar ke-17 dan memvalidasi setiap kandidat terhadap persamaan pow(m, e, N) == c.',
+        ],
+        code: `from itertools import product
+from sympy.ntheory.residue_ntheory import nthroot_mod
+from sympy.ntheory.modular import crt
+
+N = 330161819341498086540972337950902804118808283519803346443174231326731038387226295247097
+e = 17
+p = 16471201816003400810991075966278720990552381
+q = 20044792300505555167377893523088760140989037
+c = 58802124554145989403644526060542668633140048764737444565561118112836967810458592556209
+
+roots_p = nthroot_mod(c % p, e, p, all_roots=True)
+roots_q = nthroot_mod(c % q, e, q, all_roots=True)
+
+for idx, (rp, rq) in enumerate(product(roots_p, roots_q), 1):
+    m, _ = crt([p, q], [rp, rq])
+    m = int(m)
+    if pow(m, e, N) != c:
+        continue
+    raw = m.to_bytes(max(1, (m.bit_length() + 7) // 8), "big")
+    if b"TryHards{" in raw:
+        print(f"[+] Candidate #{idx}: {raw.decode()}")
+        break`,
+      },
+      {
+        heading: 'Execution & Takeaway',
+        body: [
+          'Dari 289 kombinasi CRT yang diuji, Candidate #68 menghasilkan plaintext ASCII valid yang berisi flag. Selama proses pengerjaan juga sempat terjadi module shadowing karena file lokal bernama inspect.py menimpa modul bawaan Python yang dipakai SymPy.',
+          'Takeaway: pembangkitan kunci RSA wajib memvalidasi gcd(e, phi(N)) == 1 sebelum menghitung eksponen privat d.',
+        ],
+      },
+    ],
+    flag: 'TryHards{n0nc0pr1m3_rs4_w1th_styl3}',
+  },
+  {
+    slug: 'tryhards-copycat',
+    title: 'Copycat: RSA Common Modulus Attack with Bezout Identity',
+    event: 'TryHards CTF',
+    category: 'Cryptography',
+    points: '271',
+    difficulty: 'Medium',
+    pattern: 'RSA Common Modulus Attack',
+    tags: ['Cryptography', 'TryHards CTF'],
+    summary:
+      'Memulihkan plaintext tanpa memfaktorkan modulus n ketika pesan identik dienkripsi dua kali menggunakan modulus yang sama dan dua eksponen publik koprima (e1 = 65537, e2 = 17).',
+    evidenceImages: [
+      {
+        src: '/writeup-assets/tryhards/image8.png',
+        caption: 'Halaman challenge Copycat (status solved).',
+      },
+      {
+        src: '/writeup-assets/tryhards/image9.png',
+        caption: 'Ekstraksi copycat.zip dan inspeksi parameter n, e1, e2, c1, c2.',
+      },
+      {
+        src: '/writeup-assets/tryhards/image10.png',
+        caption: 'Source code encrypt.py yang mengenkripsi FLAG dua kali pada modulus sama.',
+      },
+      {
+        src: '/writeup-assets/tryhards/image11.png',
+        caption: 'Eksekusi solve.py menggunakan Extended Euclidean Algorithm.',
+      },
+      {
+        src: '/writeup-assets/tryhards/image12.png',
+        caption: 'Validasi silang hasil dekripsi menggunakan CLI solver common_modulus.py.',
+      },
+    ],
+    sections: [
+      {
+        heading: 'Context & Root Cause',
+        body: [
+          'Skrip encrypt.py mengonversi FLAG menjadi integer m tanpa padding acak (OAEP), lalu mengenkripsinya dua kali menggunakan modulus RSA n yang identik tetapi eksponen publik berbeda: e1 = 65537 dan e2 = 17.',
+          'Karena modulus n berukuran besar, faktorisasi langsung tidak diperlukan. Penggunaan ulang modulus pada plaintext deterministik yang sama dengan dua eksponen relatif prima membuka celah klasik RSA Common Modulus Attack.',
+        ],
+        bullets: [
+          'c1 = m^65537 mod n',
+          'c2 = m^17 mod n',
+          'gcd(65537, 17) = 1',
+        ],
+      },
+      {
+        heading: 'Math & Attack Path',
+        body: [
+          'Berdasarkan Identitas Bezout melalui Extended Euclidean Algorithm, karena gcd(e1, e2) = 1 terdapat pasangan bilangan bulat (a, b) sedemikian sehingga a * e1 + b * e2 = 1.',
+          'Dengan demikian plaintext m dapat direkonstruksi langsung melalui m = (c1^a * c2^b) mod n. Karena salah satu koefisien (a atau b) bernilai negatif, pangkat negatif dihitung menggunakan invers perkalian modular c^(-1) mod n.',
+        ],
+      },
+      {
+        heading: 'Solver Script',
+        body: [
+          'Skrip solve.py membaca parameter dari params.txt, menghitung koefisien Bezout (a, b), dan memulihkan integer plaintext m.',
+        ],
+        code: `from Crypto.Util.number import long_to_bytes
+
+def egcd(a, b):
+    if a == 0:
+        return b, 0, 1
+    g, y, x = egcd(b % a, a)
+    return g, x - (b // a) * y, y
+
+params = {}
+with open("params.txt") as f:
+    for line in f:
+        if "=" in line:
+            k, v = line.strip().split("=", 1)
+            params[k.strip()] = int(v.strip())
+
+n, e1, e2, c1, c2 = params["n"], params["e1"], params["e2"], params["c1"], params["c2"]
+g, a, b = egcd(e1, e2)
+assert g == 1
+
+part1 = pow(c1, a, n) if a >= 0 else pow(pow(c1, -1, n), -a, n)
+part2 = pow(c2, b, n) if b >= 0 else pow(pow(c2, -1, n), -b, n)
+m = (part1 * part2) % n
+
+print(f"[+] gcd(e1, e2): {g}")
+print(f"[+] Plaintext: {long_to_bytes(m).decode()}")`,
+      },
+      {
+        heading: 'Execution & Takeaway',
+        body: [
+          'Baik custom solver (solve.py) maupun CLI solver (common_modulus.py) langsung mengembalikan flag secara instan tanpa perlu memfaktorkan modulus.',
+          'Takeaway: jangan pernah menggunakan modulus RSA yang sama untuk mengenkripsi pesan identik dengan eksponen berbeda, dan selalu terapkan skema padding probabilistik seperti OAEP.',
+        ],
+      },
+    ],
+    flag: 'TryHards{c0pyc4t_m4th_1s_y0ur_f4th3r}',
+  },
+  {
+    slug: 'tryhards-tropical-island',
+    title: 'Tropical Island: Forging Tropical Polynomial Signatures via Residuation',
+    event: 'TryHards CTF',
+    category: 'Cryptography',
+    points: '500', 
+    difficulty: 'Hard',
+    pattern: 'Tropical Semiring Signature Forgery',
+    tags: ['Cryptography', 'TryHards CTF'],
+    summary:
+      'Memalsukan 9 tanda tangan digital polinomial tropikal (min-plus semiring) untuk menembus proteksi admits_short_exchange menggunakan operasi tropical division (residuation).',
+    evidenceImages: [
+      {
+        src: '/writeup-assets/tryhards/image13.png',
+        caption: 'Halaman challenge Tropical Island (Hard, 500 poin, status solved).',
+      },
+      {
+        src: '/writeup-assets/tryhards/image14.png',
+        caption: 'Public key sesi dan voucher Base64 awal yang diambil dari server remote.',
+      },
+      {
+        src: '/writeup-assets/tryhards/image15.png',
+        caption: 'Verifikasi derajat polinomial: M = 200, A = 300, B = 300, N = 200.',
+      },
+      {
+        src: '/writeup-assets/tryhards/image16.png',
+        caption: 'Replika fungsi verify() lokal lolos terhadap voucher asli dari server.',
+      },
+      {
+        src: '/writeup-assets/tryhards/image17.png',
+        caption: 'Kandidat forgery pertama lolos verifikasi lokal pada percobaan pertama.',
+      },
+      {
+        src: '/writeup-assets/tryhards/image18.png',
+        caption: 'Inspeksi payload Base64 voucher hasil pemalsuan pada forged_01.txt.',
+      },
+      {
+        src: '/writeup-assets/tryhards/image19.png',
+        caption: '9/9 forgery lolos, 10/10 voucher diterima server, dan flag diperoleh.',
+      },
+    ],
+    sections: [
+      {
+        heading: 'Context & Root Cause',
+        body: [
+          'Layanan TCP remote mengimplementasikan skema tanda tangan digital berbasis polinomial di atas aljabar tropikal (min-plus semiring, dengan penjumlahan diganti min dan perkalian diganti penjumlahan biasa). Server hanya memberikan 1 voucher sah untuk pesan "10$ voucher", namun membutuhkan 10 voucher ($100) untuk menukarkan flag.',
+          'Tanda tangan berbentuk sig = [A, B, N] dengan derajat A = 300, B = 300, N = 200, serta public key M berderajat 200. Server memvalidasi persamaan tropikal A (x) B == P (x) P (x) M (x) N sekaligus menjalankan pertahanan admits_short_exchange untuk memblokir pertukaran pembagi berderajat kecil (degree <= 5).',
+        ],
+        bullets: [
+          'Parameter global: D = 100, R = 127, MAX_EXCHANGE_DEGREE = 5, TARGET_VOUCHERS = 10',
+          'Persamaan verifikasi utama: deg(A (x) B) = 600 == deg(P (x) P (x) M (x) N)',
+          'Server melacak hash SHA-256 tiap komponen [A, B, N] agar tidak ada komponen yang dipakai ulang',
+        ],
+      },
+      {
+        heading: 'Math & Attack Path',
+        body: [
+          'Merujuk pada kriptanalisis tanda tangan tropikal (Lorenz Panny serta Brown & Monico), meskipun pertukaran pembagi berderajat kecil telah ditambal oleh admits_short_exchange, penyerang tetap dapat memilih polinomial acak N berderajat 200 dengan koefisien dalam [0, 127] dan menghitung target T = P (x) P (x) M (x) N.',
+          'Dengan memanfaatkan operasi pembagian polinomial tropikal atau residuation (tropical_div, di mana koefisien ke-j dari A // B adalah max_i (A_{i+j} - B_i)), pasangan A dan B baru diturunkan secara bergantian dari T sehingga tepat memenuhi A (x) B == T sekaligus lolos pengecekan admits_short_exchange dan near_constant_multiple.',
+        ],
+      },
+      {
+        heading: 'Solver Script',
+        body: [
+          'Skrip solve.py mereplikasi fungsi verify() server secara lokal, membangkitkan 9 forgery unik yang terverifikasi, lalu menukarkan seluruh 10 voucher dalam satu sesi koneksi.',
+        ],
+        code: `import base64, hashlib, json, re, secrets, socket
+from collections import Counter, deque
+
+HOST, PORT = "109.123.232.54", 4003
+D, R, TARGET_VOUCHERS = 100, 127, 10
+
+def pol_times_pol2(A, B):
+    da, db = len(A) - 1, len(B) - 1
+    return [
+        [min(A[i][0] + B[k - i][0] for i in range(max(0, k - db), min(da, k) + 1)), k]
+        for k in range(da + db + 1)
+    ]
+
+def hashing_to_P(message, degree=100):
+    h = hashlib.sha512(message.encode()).hexdigest()
+    bits = format(int(h, 16), "b") * 3
+    return [[int(bits[7 * i:7 * i + 7], 2), i] for i in range(degree + 1)]
+
+def tropical_div(A, B):
+    n = len(A) - len(B)
+    return [[max(A[i + j][0] - B[i][0] for i in range(len(B))), j] for j in range(n + 1)]
+
+def decode_public(encoded):
+    raw = base64.b64decode(encoded).decode()
+    return [[int(x), i] for i, x in enumerate(raw.split(","))]
+
+def decode_voucher(encoded):
+    groups = base64.b64decode(encoded).decode().rstrip(";").split(";")
+    return [[[int(x), i] for i, x in enumerate(g.split(","))] for g in groups]
+
+def encode_voucher(sig):
+    raw = ";".join(",".join(str(c) for c, _ in poly) for poly in sig)
+    return base64.b64encode(raw.encode()).decode()
+
+def component_hash(poly):
+    return hashlib.sha256(json.dumps(poly).encode()).hexdigest()
+
+def near_constant_multiple(A, B):
+    counts = Counter(a[0] - b[0] for a, b in zip(A, B))
+    return max(counts.values()) >= len(A) - 1
+
+def admits_short_exchange(A, B, PM, PN, maximum, degree=5):
+    width = degree + 1
+    rows = []
+    def add_equalities(left, lo, right, ro):
+        for exp in range(len(left) + degree):
+            idx = range(max(0, exp - len(left) + 1), min(degree, exp) + 1)
+            rows.append(([(lo + j, left[exp - j][0]) for j in idx], [(ro + j, right[exp - j][0]) for j in idx]))
+    add_equalities(A, 0, PM, width)
+    add_equalities(B, width, PN, 0)
+    lower = [0] * (2 * width)
+    watchers = [[] for _ in lower]
+    for rid, (lhs, rhs) in enumerate(rows):
+        for v, _ in lhs + rhs:
+            watchers[v].append(rid)
+    pending = deque(range(len(rows)))
+    queued = [True] * len(rows)
+    while pending:
+        rid = pending.popleft()
+        queued[rid] = False
+        lhs, rhs = rows[rid]
+        lv = min(lower[v] + c for v, c in lhs)
+        rv = min(lower[v] + c for v, c in rhs)
+        if lv == rv:
+            continue
+        deficient, target = (lhs, rv) if lv < rv else (rhs, lv)
+        for v, c in deficient:
+            req = target - c
+            if req <= lower[v]:
+                continue
+            if req > maximum:
+                return False
+            lower[v] = req
+            for aff in watchers[v]:
+                if not queued[aff]:
+                    queued[aff] = True
+                    pending.append(aff)
+    return True
+
+def verify(message, sig, M):
+    A, B, N = sig
+    P = hashing_to_P(message, D)
+    PM, PN = pol_times_pol2(P, M), pol_times_pol2(P, N)
+    if any(near_constant_multiple(x, y) for x, y in [(A, PM), (B, PM), (A, PN), (B, PN)]):
+        return False
+    if pol_times_pol2(A, B) != pol_times_pol2(pol_times_pol2(pol_times_pol2(P, P), M), N):
+        return False
+    return not (admits_short_exchange(A, B, PM, PN, R) or admits_short_exchange(B, A, PM, PN, R))
+
+def forge_once(M, P):
+    N = [[secrets.randbelow(R + 1), i] for i in range(2 * D + 1)]
+    T = pol_times_pol2(pol_times_pol2(pol_times_pol2(P, P), M), N)
+    A, B = pol_times_pol2(P, M), pol_times_pol2(P, N)
+    A = pol_times_pol2(tropical_div(T, pol_times_pol2(B, P)), P)
+    B = pol_times_pol2(tropical_div(T, pol_times_pol2(A, P)), P)
+    return [A, B, N]
+
+def recv_until(sock, marker=b"> "):
+    data = bytearray()
+    while marker not in data:
+        chunk = sock.recv(4096)
+        if not chunk:
+            raise ConnectionError("Closed")
+        data.extend(chunk)
+    return bytes(data)
+
+def main():
+    with socket.create_connection((HOST, PORT), timeout=15) as sock:
+        banner = recv_until(sock)
+        M = decode_public(re.search(rb"Session:\\s*([A-Za-z0-9+/=]+)", banner).group(1).decode())
+        sock.sendall(b"1\\n")
+        orig_enc = re.search(rb"Here's your voucher ([A-Za-z0-9+/=]+)", recv_until(sock)).group(1).decode()
+        orig = decode_voucher(orig_enc)
+        assert verify("10$ voucher", orig, M)
+
+        P = hashing_to_P("10$ voucher", D)
+        used = {component_hash(poly) for poly in orig}
+        forged = []
+        while len(forged) < TARGET_VOUCHERS - 1:
+            cand = forge_once(M, P)
+            hashes = [component_hash(poly) for poly in cand]
+            if len(set(hashes)) == 3 and not any(h in used for h in hashes) and verify("10$ voucher", cand, M):
+                used.update(hashes)
+                forged.append(encode_voucher(cand))
+
+        for v in [orig_enc] + forged:
+            sock.sendall(b"2\\n")
+            recv_until(sock)
+            sock.sendall(v.encode() + b"\\n")
+            assert b"Valid voucher" in recv_until(sock)
+
+        sock.sendall(b"3\\n")
+        print(recv_until(sock).decode(errors="replace"))
+
+if __name__ == "__main__":
+    main()`,
+      },
+      {
+        heading: 'Execution & Takeaway',
+        body: [
+          'Seluruh 9 forgery berhasil dibangkitkan dalam 9 percobaan (100% pass rate pada verifier lokal) dan seluruh 10 voucher diterima oleh server remote untuk membuka flag.',
+          'Takeaway: memblokir pertukaran pembagi berderajat kecil saja tidak cukup mengamankan skema tanda tangan polinomial tropikal apabila operasi residuation terhadap komponen polinomial acak berderajat tinggi masih dapat dikonstruksi.',
+        ],
+      },
+    ],
+    flag: 'TryHards{yes_i_really_wanna_go_on_a_vacation:((}',
+  },
+  {
+    slug: 'tryhards-goly-poly',
+    title: 'Goly Poly: AES-CTR Nonce Reuse & GHASH Hensel Lifting over GF(2)[x]/(Q^2)',
+    event: 'TryHards CTF',
+    category: 'Cryptography',
+    points: '492',
+    difficulty: 'Hard',
+    pattern: 'GHASH Nonce Reuse & Hensel Lifting',
+    tags: ['Cryptography', 'TryHards CTF'],
+    summary:
+      'Memulihkan authentication key GHASH di atas quotient ring GF(2)[x]/(Q^2) menggunakan polynomial GCD di GF(2^64) dan Hensel lifting dari Q ke Q^2 untuk memalsukan token admin.',
+    evidenceImages: [
+      {
+        src: '/writeup-assets/tryhards/image20.png',
+        caption: 'Halaman challenge Goly Poly (Hard, 492 poin, 38 solves, status solved).',
+      },
+      {
+        src: '/writeup-assets/tryhards/image21.png',
+        caption: 'Eksekusi sage -python solve.py memulihkan root h0, lifting ke H mod Q^2, dan flag.',
+      },
+    ],
+    sections: [
+      {
+        heading: 'Context & Root Cause',
+        body: [
+          'Server memberikan empat pasangan ciphertext (64 byte) dan authentication tag (16 byte) dari empat known plaintext user biasa (alice, bob, charlie, guest) dalam satu sesi TCP. Enkripsi memakai AES-CTR dan autentikasi memakai GHASH kustom di atas quotient ring GF(2)[x]/(P), di mana P = Q^2 dengan Q polinomial irreducible berderajat 64.',
+          'Terdapat dua kelemahan fatal: penggunaan ulang nonce AES-CTR sehingga keystream S identik untuk semua token dalam satu sesi, serta penggunaan ulang mask GHASH M = E_K(J_0) pada semua tag.',
+        ],
+        bullets: [
+          'AAD tetap: b"tryhard-ghash-token" (19 byte -> 2 blok GHASH setelah zero-padding)',
+          'Ciphertext 64 byte (4 blok) + 1 length block -> persamaan selisih tag berderajat 5 terhadap H',
+          'Target token: build_token("alice", 1, "gibe_flag")',
+        ],
+      },
+      {
+        heading: 'Math & Attack Path',
+        body: [
+          'Dengan meng-XOR tag pertama T_0 terhadap tag T_i (i = 1, 2, 3), mask M = E_K(J_0) beserta kontribusi AAD dan length block saling menghilangkan, menyisakan sistem tiga persamaan polinomial modulo Q^2: d_1*H^5 + d_2*H^4 + d_3*H^3 + d_4*H^2 + delta_T = 0.',
+          'Karena Q membagi Q^2, persamaan tersebut direduksi terlebih dahulu ke finite field GF(2)[x]/(Q) = GF(2^64) di SageMath. Polynomial GCD dari ketiga persamaan menghasilkan faktor linear dengan akar unik h_0 = H mod Q. Akar sederhana h_0 kemudian diangkat menjadi H = h_0 + Q*k modulo Q^2 menggunakan Hensel lifting dalam karakteristik 2: k = (F(h_0) / Q) / F_prime(h_0) mod Q, dengan turunan formal F_prime(H) = d_1*H^4 + d_3*H^2.',
+        ],
+      },
+      {
+        heading: 'Solver Script',
+        body: [
+          'Skrip solve.py (dijalankan dengan sage -python solve.py) memulihkan H di GF(2^64), melakukan Hensel lifting ke modulo Q^2, merekonstruksi keystream CTR, dan mengirim token admin dalam koneksi yang sama.',
+        ],
+        code: `#!/usr/bin/env sage -python
+import re, socket
+from sage.all import *
+
+HOST, PORT = "109.123.232.54", 4000
+AAD = b"tryhard-ghash-token"
+
+def clmul(a, b):
+    res = 0
+    while b:
+        if b & 1:
+            res ^= a
+        b >>= 1
+        a <<= 1
+    return res
+
+def gf2_mod(a, mod):
+    deg = mod.bit_length() - 1
+    while a and a.bit_length() - 1 >= deg:
+        a ^= mod << (a.bit_length() - 1 - deg)
+    return a
+
+def gf2_mulmod(a, b, mod):
+    return gf2_mod(clmul(a, b), mod)
+
+def gf2_div(a, b):
+    q = 0
+    while a and a.bit_length() >= b.bit_length():
+        shift = a.bit_length() - b.bit_length()
+        q ^= 1 << shift
+        a ^= b << shift
+    return q, a
+
+def build_token(user, admin, cmd):
+    return user.encode().ljust(16, b"\\x00") + bytes([admin]) + cmd.encode().ljust(47, b"\\x00")
+
+def ghash(h, aad, ct, mod):
+    pad = lambda d: d + b"\\x00" * (-len(d) % 16)
+    lengths = (len(aad) * 8).to_bytes(8, "big") + (len(ct) * 8).to_bytes(8, "big")
+    data = pad(aad) + pad(ct) + lengths
+    y = 0
+    for i in range(0, len(data), 16):
+        y = gf2_mulmod(y ^ int.from_bytes(data[i:i + 16], "big"), h, mod)
+    return y
+
+def eval_eq(coeffs, dt, h, mod):
+    c1, c2, c3, c4 = coeffs
+    res = c1
+    for c in (c2, c3, c4):
+        res = gf2_mulmod(res, h, mod) ^ c
+    res = gf2_mulmod(res, h, mod)
+    res = gf2_mulmod(res, h, mod)
+    return res ^ dt
+
+def recover_h(Q, P, cts, tags):
+    B = PolynomialRing(GF(2), "x")
+    x = B.gen()
+    qpoly = sum(x**i for i in range(65) if (Q >> i) & 1)
+    K = GF(2**64, name="a", modulus=qpoly)
+    to_f = lambda v: K.fetch_int(gf2_mod(v, Q))
+    from_f = lambda v: int(v.integer_representation())
+
+    eqs = []
+    for i in range(1, 4):
+        coeffs = [
+            int.from_bytes(cts[0][j * 16:(j + 1) * 16], "big") ^ int.from_bytes(cts[i][j * 16:(j + 1) * 16], "big")
+            for j in range(4)
+        ]
+        eqs.append((coeffs, tags[0] ^ tags[i]))
+
+    R = PolynomialRing(K, "t")
+    t = R.gen()
+    polys = [
+        to_f(c[0]) * t**5 + to_f(c[1]) * t**4 + to_f(c[2]) * t**3 + to_f(c[3]) * t**2 + to_f(dt)
+        for c, dt in eqs
+    ]
+    common = polys[0]
+    for p in polys[1:]:
+        common = gcd(common, p)
+
+    def deriv(coeffs, h):
+        c1, _, c3, _ = coeffs
+        h2 = gf2_mulmod(h, h, Q)
+        h4 = gf2_mulmod(h2, h2, Q)
+        return gf2_mulmod(c1, h4, Q) ^ gf2_mulmod(c3, h2, Q)
+
+    for root, _ in common.roots():
+        h0 = from_f(root)
+        for coeffs, dt in eqs:
+            fval = eval_eq(coeffs, dt, h0, P)
+            quot, rem = gf2_div(fval, Q)
+            dval = deriv(coeffs, h0)
+            if rem == 0 and dval != 0:
+                k = from_f(to_f(quot) / to_f(dval))
+                cand = h0 ^ clmul(Q, k)
+                if all(eval_eq(e[0], e[1], cand, P) == 0 for e in eqs):
+                    return cand
+    raise RuntimeError("Hensel lifting failed")
+
+def main():
+    known = [
+        build_token("alice", 0, "show_profile"),
+        build_token("bob", 0, "list_messages"),
+        build_token("charlie", 0, "download_report"),
+        build_token("guest", 0, "check_status"),
+    ]
+    with socket.create_connection((HOST, PORT), timeout=10) as sock:
+        banner = b""
+        while b"Input:" not in banner:
+            banner += sock.recv(4096)
+        Q = int(re.search(rb"Q\\s*=\\s*(0x[0-9a-fA-F]+)", banner).group(1), 16)
+        P = int(re.search(rb"P\\s*=\\s*(0x[0-9a-fA-F]+)", banner).group(1), 16)
+        recs = [bytes.fromhex(v.decode()) for _, v in sorted(re.findall(rb"CT-(\\d)\\s*:\\s*([0-9a-fA-F]+)", banner))]
+        cts = [r[:64] for r in recs]
+        tags = [int.from_bytes(r[64:], "big") for r in recs]
+
+        H = recover_h(Q, P, cts, tags)
+        keystream = bytes(c ^ p for c, p in zip(cts[0], known[0]))
+        target_ct = bytes(p ^ k for p, k in zip(build_token("alice", 1, "gibe_flag"), keystream))
+        mask = tags[0] ^ ghash(H, AAD, cts[0], P)
+        target_tag = mask ^ ghash(H, AAD, target_ct, P)
+
+        payload = target_ct.hex() + target_tag.to_bytes(16, "big").hex()
+        sock.sendall(payload.encode() + b"\\n")
+        print(sock.recv(4096).decode(errors="replace"))
+
+if __name__ == "__main__":
+    main()`,
+      },
+      {
+        heading: 'Execution & Takeaway',
+        body: [
+          'Eksekusi sage -python solve.py langsung menemukan akar unik di GF(2^64), mengangkatnya via Hensel lifting ke H mod Q^2, memulihkan keystream CTR, dan mengeklaim flag dalam satu sesi TCP.',
+          'Takeaway: penggunaan ulang nonce pada enkripsi terautentikasi berbasis CTR + polynomial MAC langsung meruntuhkan kerahasiaan maupun integritas pesan sekaligus.',
+        ],
+      },
+    ],
+    flag: 'TryHards{r0ly_p0ly_pr0lLy_5l0w1y}',
+  },
 ];
 
 export function getWriteup(slug: string) {
