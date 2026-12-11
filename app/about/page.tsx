@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { site } from "@/lib/site";
 import { writeups } from "@/lib/writeups";
+import { CyberTerminal } from "@/components/CyberTerminal";
 
 export const metadata = {
   title: "About",
@@ -56,6 +57,16 @@ export default function AboutPage() {
             <strong className="stat-value">{String(eventCount).padStart(2, "0")}</strong>
           </div>
         </div>
+      </section>
+
+      <section className="section">
+        <div className="section-head">
+          <div>
+            <span className="kicker">&lt;Interactive Shell /&gt;</span>
+            <h2>Operator Terminal</h2>
+          </div>
+        </div>
+        <CyberTerminal />
       </section>
 
       <section className="section grid two">

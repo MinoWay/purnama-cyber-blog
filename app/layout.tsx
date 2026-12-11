@@ -6,6 +6,9 @@ import { ModeController } from "@/components/ModeController";
 import { BootLoader } from "@/components/BootLoader";
 import { CyberCursor } from "@/components/CyberCursor";
 import { NavLinks } from "@/components/NavLinks";
+import { HeaderActions } from "@/components/HeaderActions";
+import { CommandPalette } from "@/components/CommandPalette";
+import { TerminalModal } from "@/components/CyberTerminal";
 
 export const metadata: Metadata = {
   title: {
@@ -26,6 +29,8 @@ export default function RootLayout({
       <body>
         <BootLoader />
         <CyberCursor />
+        <CommandPalette />
+        <TerminalModal />
         <div className="hud-grid" aria-hidden="true" />
 
         <header className="site-header">
@@ -40,7 +45,10 @@ export default function RootLayout({
 
             <NavLinks />
 
-            <ModeController />
+            <div className="nav-controls">
+              <HeaderActions />
+              <ModeController />
+            </div>
           </div>
         </header>
 

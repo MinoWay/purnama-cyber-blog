@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { playHenshinEngage, playSekaiChime } from "@/lib/sound";
 
 export type ThemeMode = "sekai" | "henshin";
 
@@ -15,27 +16,43 @@ export function ModeController() {
     document.documentElement.setAttribute("data-mode", initial);
   }, []);
 
-  const triggerSwitch = (nextMode: ThemeMode) => {
-    if (wiping) return;
-    setWiping(nextMode);
+  const triggerSwitch = useCallback(
+    (nextMode: ThemeMode) => {
+      if (wiping) return;
+      setWiping(nextMode);
 
-    setTimeout(() => {
-      setMode(nextMode);
-      document.documentElement.setAttribute("data-mode", nextMode);
-      localStorage.setItem("minoway-mode", nextMode);
-      window.dispatchEvent(new CustomEvent("minoway-mode-change", { detail: nextMode }));
-    }, 260);
+      if (nextMode === "henshin") {
+        playHenshinEngage();
+      } else {
+        playSekaiChime();
+      }
 
-    setTimeout(() => {
-      setWiping(null);
-    }, 640);
-  };
+      setTimeout(() => {
+        setMode(nextMode);
+        document.documentElement.setAttribute("data-mode", nextMode);
+        localStorage.setItem("minoway-mode", nextMode);
+        window.dispatchEvent(new CustomEvent("minoway-mode-change", { detail: nextMode }));
+      }, 260);
 
-  const toggleMode = () => {
+      setTimeout(() => {
+        setWiping(null);
+      }, 640);
+    },
+    [wiping]
+  );
+
+  const toggleMode = useCallback(() => {
     triggerSwitch(mode === "sekai" ? "henshin" : "sekai");
-  };
+  }, [mode, triggerSwitch]);
 
   useEffect(() => {
+    const onExternalSet = (e: Event) => {
+      const requested = (e as CustomEvent<ThemeMode>).detail;
+      if (requested === "sekai" || requested === "henshin") {
+        triggerSwitch(requested);
+      }
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (
@@ -51,9 +68,14 @@ export function ModeController() {
         toggleMode();
       }
     };
+
+    window.addEventListener("minoway-set-mode", onExternalSet);
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  });
+    return () => {
+      window.removeEventListener("minoway-set-mode", onExternalSet);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [toggleMode, triggerSwitch]);
 
   return (
     <>

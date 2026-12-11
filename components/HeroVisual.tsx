@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { ThemeMode } from "./ModeController";
+import { toggleCharacterVoice } from "@/lib/sound";
 
 type VisualFilter = "raw" | "tactical" | "blueprint";
 
@@ -11,6 +12,7 @@ export function HeroVisual() {
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
   const [glare, setGlare] = useState({ x: 50, y: 50, active: false });
   const [punching, setPunching] = useState(false);
+  const [playingVoice, setPlayingVoice] = useState(false);
 
   useEffect(() => {
     const current = document.documentElement.getAttribute("data-mode") as ThemeMode | null;
@@ -27,8 +29,17 @@ export function HeroVisual() {
       }
     };
 
+    const onVoiceState = (e: Event) => {
+      const detail = (e as CustomEvent<{ playing: boolean }>).detail;
+      setPlayingVoice(Boolean(detail?.playing));
+    };
+
     window.addEventListener("minoway-mode-change", onModeChange);
-    return () => window.removeEventListener("minoway-mode-change", onModeChange);
+    window.addEventListener("minoway-voice-state", onVoiceState);
+    return () => {
+      window.removeEventListener("minoway-mode-change", onModeChange);
+      window.removeEventListener("minoway-voice-state", onVoiceState);
+    };
   }, []);
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -48,6 +59,12 @@ export function HeroVisual() {
     setFilter(next);
     setPunching(true);
     setTimeout(() => setPunching(false), 420);
+  };
+
+  const handleVoiceToggle = () => {
+    setPunching(true);
+    setTimeout(() => setPunching(false), 420);
+    toggleCharacterVoice(mode);
   };
 
   return (
@@ -116,6 +133,14 @@ export function HeroVisual() {
                 {item.toUpperCase()}
               </button>
             ))}
+            <button
+              type="button"
+              onClick={handleVoiceToggle}
+              className={`shader-chip ${playingVoice ? "active" : ""}`}
+              title="Play or Stop Character Voice"
+            >
+              {playingVoice ? "STOP" : "VOICE"}
+            </button>
           </div>
         </div>
 
