@@ -31,14 +31,14 @@ export function ParticleAtmosphere() {
     let height = (canvas.height = window.innerHeight);
     let animId = 0;
 
-    const count = width < 768 ? 26 : 48;
+    const count = width < 768 ? 32 : 60;
     const particles: Particle[] = Array.from({ length: count }, () => ({
       x: Math.random() * width,
       y: Math.random() * height,
-      size: 1.2 + Math.random() * 2.2,
-      speedY: 0.35 + Math.random() * 0.9,
-      speedX: (Math.random() - 0.5) * 0.4,
-      alpha: 0.25 + Math.random() * 0.55,
+      size: 1.6 + Math.random() * 2.2,
+      speedY: 0.45 + Math.random() * 1.0,
+      speedX: (Math.random() - 0.5) * 0.45,
+      alpha: 0.45 + Math.random() * 0.45,
       phase: Math.random() * Math.PI * 2,
     }));
 
@@ -65,23 +65,21 @@ export function ParticleAtmosphere() {
 
       for (const p of particles) {
         if (mode === "sekai") {
-          // 25:00 // SEKAI: Rintik cahaya biru tenang jatuh perlahan
-          p.y += p.speedY * 0.75;
-          p.x += Math.sin(tick + p.phase) * 0.28;
+          p.y += p.speedY * 0.85;
+          p.x += Math.sin(tick + p.phase) * 0.32;
 
           if (p.y > height + 10) {
             p.y = -10;
             p.x = Math.random() * width;
           }
 
-          ctx.fillStyle = `rgba(56, 189, 248, ${p.alpha * 0.55})`;
+          ctx.fillStyle = `rgba(96, 165, 250, ${p.alpha * 0.78})`;
           ctx.beginPath();
           ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
           ctx.fill();
         } else {
-          // HENSHIN // CORE: Bara api crimson/oranye melesat ke atas
-          p.y -= p.speedY * 2.1;
-          p.x += p.speedX + Math.sin(tick * 2 + p.phase) * 0.55;
+          p.y -= p.speedY * 2.2;
+          p.x += p.speedX + Math.sin(tick * 2 + p.phase) * 0.6;
 
           if (p.y < -12) {
             p.y = height + 12;
@@ -89,11 +87,11 @@ export function ParticleAtmosphere() {
           }
 
           ctx.fillStyle =
-            p.size > 2.3
-              ? `rgba(249, 115, 22, ${p.alpha * 0.72})`
-              : `rgba(239, 68, 68, ${p.alpha * 0.75})`;
+            p.size > 2.6
+              ? `rgba(251, 146, 60, ${p.alpha * 0.85})`
+              : `rgba(248, 113, 113, ${p.alpha * 0.85})`;
           ctx.beginPath();
-          ctx.arc(p.x, p.y, p.size * 0.95, 0, Math.PI * 2);
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
           ctx.fill();
         }
       }
@@ -110,7 +108,7 @@ export function ParticleAtmosphere() {
     };
   }, []);
 
-return (
+  return (
     <canvas
       ref={canvasRef}
       className="hud-particles"
@@ -118,7 +116,7 @@ return (
       style={{
         position: "fixed",
         inset: 0,
-        zIndex: 0,
+        zIndex: 1,
         pointerEvents: "none",
       }}
     />

@@ -1,69 +1,49 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+interface MotionRevealProps {
+  children: React.ReactNode;
+  delay?: number;
+  className?: string;
+}
 
 export function MotionReveal({
   children,
   delay = 0,
   className = "",
-}: {
-  children: React.ReactNode;
-  delay?: number;
-  className?: string;
-}) {
-  const ref = useRef<HTMLDivElement | null>(null);
-  const [visible, setVisible] = useState(false);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting) {
-          setVisible(true);
-          observer.disconnect();
-        }
-      },
-      { threshold: 0.1 }
-    );
-
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
+}: MotionRevealProps) {
   return (
     <div
-      ref={ref}
-      className={`ae-reveal ${visible ? "is-visible" : ""} ${className}`}
-      style={{ transitionDelay: `${delay}ms` }}
+      className={`ae-reveal-block ${className}`.trim()}
+      style={{
+        animationDelay: `${delay}ms`,
+      }}
     >
       {children}
     </div>
   );
 }
 
-const MARQUEE_ITEMS = [
-  "OFFENSIVE SECURITY",
+const DEFAULT_MARQUEE_ITEMS = [
   "CRYPTOGRAPHY & LATTICES",
   "WEB / APPSEC",
   "REVERSE ENGINEERING",
   "PYTHON & RUST TOOLING",
   "AI SECURITY WORKFLOWS",
-  "25:00 // NIGHTCORD",
-  "HENSHIN // RIDER CORE",
+  "25:00 // SEKAI CORE",
+  "HENSHIN // OVERDRIVE",
 ];
 
-export function KineticMarquee() {
-  const loopItems = [...MARQUEE_ITEMS, ...MARQUEE_ITEMS];
+export function KineticMarquee({ items }: { items?: string[] }) {
+  const list = items && items.length > 0 ? items : DEFAULT_MARQUEE_ITEMS;
+  const repeated = [...list, ...list];
 
   return (
-    <div className="ae-marquee" aria-hidden="true">
-      <div className="ae-marquee-track">
-        {loopItems.map((item, idx) => (
-          <span className="ae-marquee-item" key={`${item}-${idx}`}>
-            <span className="ae-marquee-dot">+</span>
-            {item}
+    <div className="kinetic-marquee" aria-hidden="true">
+      <div className="marquee-track">
+        {repeated.map((item, idx) => (
+          <span key={`${item}-${idx}`} className="marquee-item">
+            <span className="marquee-sep">+</span>
+            <span>{item}</span>
           </span>
         ))}
       </div>

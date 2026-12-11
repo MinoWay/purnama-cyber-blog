@@ -10,6 +10,7 @@ import { HeaderActions } from "@/components/HeaderActions";
 import { CommandPalette } from "@/components/CommandPalette";
 import { TerminalModal } from "@/components/CyberTerminal";
 import { ParticleAtmosphere } from "@/components/ParticleAtmosphere";
+import { ScrollTimeline } from "@/components/ScrollTimeline";
 
 export const metadata: Metadata = {
   title: {
@@ -29,6 +30,7 @@ export default function RootLayout({
     <html lang="en" data-mode="sekai" suppressHydrationWarning>
       <body>
         <BootLoader />
+        <ScrollTimeline />
         <CyberCursor />
         <CommandPalette />
         <TerminalModal />
